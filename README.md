@@ -4,7 +4,7 @@ The same browser journeys built two ways, so two ways of organising a UI suite
 can be read side by side and compared on evidence rather than preference.
 
 Companion to
-[playwright-api-automation-patterns](https://github.com/roasted-banana/playwright-api-automation-patterns),
+[playwright-api-automation-patterns](https://github.com/banenaa/playwright-api-automation-patterns),
 which asks the same question about API tests.
 
 Part of [testbydesign.dev](https://testbydesign.dev): the
@@ -55,7 +55,7 @@ pnpm verify            # format, lint, types, journey parity, claims, tests
 `.github/workflows/on-demand.yml` runs a chosen slice, builds one merged Allure
 report from both packages, uploads it, and posts a signed result — the same
 contract the API suite honours, so one
-[dashboard](https://github.com/roasted-banana/playwright-run-dashboard) shows both.
+[dashboard](https://github.com/banenaa/playwright-run-dashboard) shows both.
 The dashboard is a demo and dispatches nothing, so once a day the workflow runs
 everything on its own and reports it as a CI run
 ([decision 13](docs/decisions.md#13-a-daily-run-reports-to-the-dashboard-because-the-dashboard-dispatches-nothing)). `report_as_ci` starts that run by hand.
