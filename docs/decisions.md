@@ -113,6 +113,12 @@ grows, and this note is where to start when it does.
 
 ## 6. Structure did not protect against a shallow assertion
 
+> **Amended by [decision 11](#11-the-application-was-mutated-and-seven-tests-asserted-less-than-they-claimed).**
+> Mutating the application found one case where structure did matter: a `page-first`
+> method whose name promised an exact check used a substring match, out of sight of the
+> test that called it. So the null result below is about the cases tried here, and
+> [comparison.md](comparison.md) has the other one.
+
 The comparison expected to find that one style made a _wrong_ test easier to
 write. It did not. Both packages would happily assert on a cart badge while the
 cart behind it was empty, and both needed the same second assertion to close
@@ -198,6 +204,12 @@ discipline in decision 5 is the answer, and it is manual, which is the same
 gap named there.
 
 ## 9. A dashboard runs this suite, and the contract is its inputs
+
+> **Partly superseded by [decision 13](#13-a-daily-run-reports-to-the-dashboard-because-the-dashboard-dispatches-nothing).**
+> The dashboard dispatches nothing any more. This workflow runs on a daily schedule and
+> reports its own result, so the inputs are a contract nobody calls, and the dashboard's
+> test no longer holds them. The report, the signed callback and the failures it names
+> are as described.
 
 This suite is dispatched by `playwright-run-dashboard`, the same dashboard that
 runs the sibling API repo. `.github/workflows/on-demand.yml` takes a request,
@@ -545,6 +557,9 @@ exists for.
   it. So it is a hope with a date on it: the last commit was on 1 December, so
   if the daily rows are still arriving in February with no commit in between,
   it works. If they stop, the fallback is a commit, which is documented.
+  _Later:_ there were commits on 8, 14 and 22 December, so February would show nothing. The count starts
+  again from the last commit: 60 days after 22 December is 20 February 2027, and any commit before then
+  moves it.
 - **The time is a request.** GitHub starts a scheduled run when it gets to
   it, and its documentation says a run can be delayed at busy times. Measured
   over the first six days (25–30 November), this one started between
