@@ -134,6 +134,15 @@ export class InventoryPage {
 
   /** Scrolls to the last product's add button, checks it is wholly on screen, and taps it. */
   async addLastProductToCart(): Promise<void> {
+    // The photos reserve no space, and the page doubles in height as they arrive.
+    // Scrolled to before that, the last button is pushed off the screen again.
+    await expect
+      .poll(() =>
+        this.images.evaluateAll((all) =>
+          all.every((image) => (image as HTMLImageElement).naturalHeight > 0),
+        ),
+      )
+      .toBe(true)
     const last = this.page.locator('[data-test^="add-to-cart"]').last()
     await last.scrollIntoViewIfNeeded()
     await expect(last).toBeInViewport({ ratio: 1 })
@@ -203,32 +212,23 @@ export class InventoryPage {
    * The button, not the `data-test` element: `open-menu` sits on the <img>
    * inside the button, and the button intercepts the click.
    *
-   * Clicked until the menu is actually open, because on a loaded CI runner the
-   * first click sometimes does nothing at all — landing before React has bound
-   * its handler, so the state never changes and the panel never opens.
+   * On mounting, the menu (react-burger-menu) starts a timer of about 500ms that
+   * puts the `hidden` attribute on the panel. A click takes `hidden` off and
+   * opens the menu a moment later. If the timer fires between the two, the panel
+   * says `aria-hidden="false"` and stays `hidden`: open by its own account, and
+   * invisible until the page is reloaded. A test that clicks as soon as it can
+   * lands there now and then, more often on a slow runner.
    *
-   * Measured over six CI runs: two failed this way, a 33% rate. The signature
-   * is unmistakable — `element is not visible` repeated for the full 30s
-   * timeout, then a retry passing in under two seconds. Not a slow menu; a
-   * menu that never opened.
-   *
-   * `toPass` rather than a longer timeout or a sleep: waiting longer cannot
-   * help a click that was swallowed, and a sleep would slow every run to pay
-   * for a case that happens one time in three. The happy path still costs one
-   * click and the ~50ms the panel takes to report itself open, measured
-   * locally over ten runs.
-   *
-   * `aria-hidden` is the application's own statement that the menu is open. It
-   * flips well before the slide finishes, which is the point: this waits for
-   * the click to have *registered*, and Playwright's own actionability check
-   * handles the rest before it clicks an entry.
+   * So the wait is for `hidden`, which says the timer has run, and the button is
+   * clicked once. Never in a retry: it toggles, so a second click closes a menu
+   * that was about to open. What is checked afterwards is an entry a user can
+   * see, not `aria-hidden`, which was "false" in every failure.
    */
   async openMenu(): Promise<void> {
-    const panel = this.page.locator('.bm-menu-wrap')
-    await expect(async () => {
-      await this.menuButton.click()
-      await expect(panel).toHaveAttribute('aria-hidden', 'false', { timeout: 1_000 })
-    }).toPass({ timeout: 10_000 })
+    await expect(this.menuButton).toBeVisible()
+    await expect(this.page.locator('.bm-menu-wrap')).toBeHidden()
+    await this.menuButton.click()
+    await expect(this.page.getByTestId('reset-sidebar-link')).toBeVisible()
   }
 
   async signOut(): Promise<void> {

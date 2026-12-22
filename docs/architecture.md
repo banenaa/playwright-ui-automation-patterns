@@ -51,9 +51,9 @@ control, what does it talk to?**
 that clicks, fills, or waits is a function in `src/pages/index.ts` — behaviour
 composed from locators it does not own.
 
-That rule is why `openMenu` lives where it does. It clicks and then waits for
-the application to confirm the menu opened (see
-[decision 10](decisions.md#10-the-flake-was-not-what-it-looked-like-twice)), so
+That rule is why `openMenu` lives where it does. It waits for the
+menu to be ready, clicks, and waits for an entry to be visible (see
+[decision 10](decisions.md#10-the-flake-was-not-what-it-looked-like-three-times)), so
 it cannot be a locator. `page-first` puts the same logic in a method on
 `InventoryPage`, because in that style a page object already owns both halves.
 
@@ -114,7 +114,7 @@ pnpm allure            # merge both packages into one report
 ```
 
 CI adds `retries: 1`, which is a trade rather than a convenience —
-[decision 10](decisions.md#10-the-flake-was-not-what-it-looked-like-twice)
+[decision 10](decisions.md#10-the-flake-was-not-what-it-looked-like-three-times)
 explains what it hides.
 
 ## Further reading

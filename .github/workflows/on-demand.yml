@@ -184,7 +184,8 @@ jobs:
         # `allure-playwright` is named explicitly rather than left to the
         # config: `--reporter` *replaces* the config's list rather than adding
         # to it, so omitting it here would switch off the very reporter this
-        # job goes on to upload.
+        # job goes on to upload. `html` is there for the last step, which had
+        # nothing to upload without it.
         env:
           PLAYWRIGHT_JSON_OUTPUT_NAME: results.json
           CI: 'true'
@@ -197,7 +198,7 @@ jobs:
           pnpm ${{ steps.opts.outputs.filter }} exec playwright test \
             ${SPEC_FILE:+"$SPEC_FILE"} ${GREP_PATTERN:+--grep "$GREP_PATTERN"} \
             --workers=${{ steps.opts.outputs.workers }} \
-            --reporter=list,json,allure-playwright || echo "failed=true" >> "$GITHUB_OUTPUT"
+            --reporter=list,json,html,allure-playwright || echo "failed=true" >> "$GITHUB_OUTPUT"
 
       # Totals for the callback, read from Playwright's own JSON rather than
       # scraped from stdout.
@@ -253,6 +254,17 @@ jobs:
       # Both packages' results merge into one report, because the question this
       # repo asks is how the two styles compare. Only built when a caller is
       # waiting for it; a hand-started run reads its results from the log.
+      # The trend lives in the Actions cache, one entry per run: each restores the
+      # newest and saves its own. GitHub drops an entry nobody has read for seven
+      # days, so a daily run keeps it alive and a longer gap starts it again.
+      - name: Restore the Allure trend
+        if: always() && steps.opts.outputs.run_id != '' && vars.DASHBOARD_WEBHOOK_URL != ''
+        uses: actions/cache@v6
+        with:
+          path: allure-history.json
+          key: allure-history-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: allure-history-
+
       - name: Build the Allure report
         if: always() && steps.opts.outputs.run_id != '' && vars.DASHBOARD_WEBHOOK_URL != ''
         run: pnpm allure

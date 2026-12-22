@@ -35,30 +35,27 @@ export async function openCart(page: Page): Promise<void> {
 /**
  * Opens the burger menu, and does not return until it is actually open.
  *
- * On a loaded CI runner the first click sometimes does nothing at all — it
- * lands before React has bound its handler, so the state never changes and the
- * panel never opens. Measured over six CI runs: two failed this way, a 33%
- * rate. The signature is unmistakable — `element is not visible` repeated for
- * the full 30s timeout, then a retry passing in under two seconds. Not a slow
- * menu; a menu that never opened.
+ * On mounting, the menu (react-burger-menu) starts a timer of about 500ms that
+ * puts the `hidden` attribute on the panel. A click takes `hidden` off and
+ * opens the menu a moment later. If the timer fires between the two, the panel
+ * says `aria-hidden="false"` and stays `hidden`: open by its own account, and
+ * invisible until the page is reloaded. A test that clicks as soon as it can
+ * lands there now and then, more often on a slow runner.
  *
- * `toPass` rather than a longer timeout or a sleep: waiting longer cannot help
- * a click that was swallowed, and a sleep would slow every run to pay for a
- * case that happens one time in three. The happy path still costs one click
- * and the ~50ms the panel takes to report itself open, measured locally over
- * ten runs.
+ * So the wait is for `hidden`, which says the timer has run, and the button is
+ * clicked once. Never in a retry: it toggles, so a second click closes a menu
+ * that was about to open. What is checked afterwards is an entry a user can
+ * see, not `aria-hidden`, which was "false" in every failure.
  *
  * It lives here rather than in `inventoryLocators` because a locator in this
  * package is a locator — resolving one must not click anything. This is
  * behaviour composed from locators, which is what this file is for.
  */
 export async function openMenu(page: Page): Promise<void> {
-  await expect(async () => {
-    await inventoryLocators.menu(page).click()
-    await expect(inventoryLocators.menuPanel(page)).toHaveAttribute('aria-hidden', 'false', {
-      timeout: 1_000,
-    })
-  }).toPass({ timeout: 10_000 })
+  await expect(inventoryLocators.menu(page)).toBeVisible()
+  await expect(inventoryLocators.menuPanel(page)).toBeHidden()
+  await inventoryLocators.menu(page).click()
+  await expect(inventoryLocators.resetState(page)).toBeVisible()
 }
 
 /** Fills the address step. `postalCode` is optional so a test can omit it. */

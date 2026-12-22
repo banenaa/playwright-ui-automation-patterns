@@ -196,6 +196,18 @@ test.describe('The product list on a phone', () => {
     )
     expect(outside).toBe(0)
 
+    // The photos reserve no space, and the page doubles in height as they arrive.
+    // Scrolled to before that, the last button is pushed off the screen again.
+    await expect
+      .poll(() =>
+        inventoryLocators
+          .images(page)
+          .evaluateAll((all) =>
+            all.every((image) => (image as HTMLImageElement).naturalHeight > 0),
+          ),
+      )
+      .toBe(true)
+
     // And the farthest one works: scrolled to and tapped, it reaches the cart.
     const last = inventoryLocators.allAddButtons(page).last()
     await last.scrollIntoViewIfNeeded()

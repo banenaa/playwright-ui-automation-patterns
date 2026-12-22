@@ -39,9 +39,8 @@ export const inventoryLocators = {
   menu: (page: Page): Locator => page.locator('#react-burger-menu-btn'),
 
   /**
-   * The sliding panel, whose `aria-hidden` is the application's own statement
-   * about whether the menu is open. Read by `openMenu` to confirm the click
-   * registered — see the note there.
+   * The sliding panel. `openMenu` waits for it to be hidden before it clicks —
+   * see the note there.
    */
   menuPanel: (page: Page): Locator => page.locator('.bm-menu-wrap'),
 

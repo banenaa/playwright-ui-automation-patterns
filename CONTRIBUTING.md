@@ -56,7 +56,7 @@ holds the dispatchable scopes against the spec files for that reason.
   one after the other because both start a mock on the same port.
 - **`retries: 1` in CI, 0 locally.** A retry converts a real intermittent
   failure into a slow one, so it hides exactly the class of bug that matters —
-  [decision 10](docs/decisions.md#10-the-flake-was-not-what-it-looked-like-twice)
+  [decision 10](docs/decisions.md#10-the-flake-was-not-what-it-looked-like-three-times)
   is the worked example. When investigating a flake, pass `--retries=0` or you
   will measure nothing.
 

@@ -264,7 +264,7 @@ that hides a broken deployment for a week.
 
 ---
 
-## 10. The flake was not what it looked like, twice
+## 10. The flake was not what it looked like, three times
 
 `defect.reset-leaves-buttons-stale` failed on roughly one CI run in three. Six
 runs, two failures, and both packages hit it — so a timing problem in the
@@ -280,26 +280,46 @@ slide finishes at 600ms, so the guard had never been waiting for the thing it
 claimed to wait for. Forty-two green runs meant the machine was too fast to
 show the bug, not that the bug was gone.
 
-**The log said it plainly the whole time.** `element is not visible`, repeated
-for the full 30-second timeout, then a retry passing in under two seconds. Not
-a slow menu: a menu that never opened. The first click lands before React has
-bound its handler, is swallowed, and the panel stays off-screen while Playwright
-waits for an entry that will never appear.
+**The second diagnosis was wrong too, and this section used to end with it.**
+The log said `element is not visible`, repeated for the full 30-second timeout,
+then a retry passing in under two seconds. That was read as a menu that never
+opened, because the first click had landed before React bound its handler and
+been swallowed.
 
-So the click is repeated until the application says the menu is open, rather
-than waited on for longer — waiting cannot help a click that was swallowed.
-Proven by simulating it: with the first click deliberately eaten, the helper
-recovers on the second in 1.2s instead of failing at 30s. Six CI runs
-afterwards, zero failures, and the local suite unchanged at 15.0s against
-15.4s before.
+So the click was repeated until `aria-hidden` said the menu was open. The proof
+was a simulation, the first click deliberately eaten, and six green CI runs. The
+simulation showed that the helper survives a swallowed click. It did not show
+that a click had ever been swallowed.
 
-**Trade-off.** A retry loop around a click can hide a real regression. If the
-menu ever breaks properly, this spends ten seconds discovering it instead of
-failing on the first click, and a genuinely broken button now looks like a slow
-one. The mitigation is that the loop is narrow — it clicks one control and
-asserts one attribute — but it is still a place where "flaky" and "broken" have
-been made to look alike, which is the thing this repo says elsewhere it will
-not do.
+**It came back on 13 December 2026**, in the daily run, with the loop in place.
+It failed on the line _after_ the loop: `aria-hidden` was already "false", so
+the click had landed and the menu had opened by its own account, and its entries
+still could not be seen.
+
+**What happens.** On mounting, the menu (react-burger-menu) starts a timer of
+about 500ms that puts the `hidden` attribute on the panel. A click takes
+`hidden` off and flips the state a moment later. If the timer fires between the
+two, the panel is left `aria-hidden="false"` and `hidden` for good. Clicking at
+a chosen moment after the button appears shows it: at 497ms the menu ended up
+open and invisible in 3 tries of 4, at 300, 500 and 700ms in none of 4. A person
+does not hit a window that narrow. A test that clicks as soon as it can does,
+now and then, and a slow runner moves the window about.
+
+**The fix** waits for the panel to be `hidden`, which says the timer has run,
+clicks once, and then expects an entry a user can see. It opened the menu 24
+times in 24 at normal speed and with the CPU slowed 6 and 20 times. The retry is
+gone, and it was never safe: the button toggles, so a second click closes a menu
+that was about to open.
+
+**Trade-off.** Every test that opens the menu waits up to half a second for a
+timer inside somebody else's component, and `openMenu` depends on that component
+hiding its panel with an attribute. If saucedemo changes its menu, this fails,
+at the line that says what it was waiting for.
+
+**What the two wrong answers had in common** is that each came with evidence
+that would have looked the same had it been wrong: a local suite too fast to
+show the bug, and a simulation of the theory rather than of the failure. What
+settled it was making the failure itself happen on demand.
 
 The deeper cost is the retry that is still in `playwright.config.ts`. It masked
 this for as long as it existed: the run stayed green, the numbers were right,
@@ -307,7 +327,7 @@ and only reading the log showed a test failing and passing on a second attempt.
 `retries: 1` buys a suite that does not cry wolf and pays for it by making
 exactly this class of bug invisible until someone goes looking.
 
-### And a third time, in three tests at once
+### And another kind, in three tests at once
 
 Three more tests were failing — `catalogue.opens-product-detail`,
 `catalogue.sorts-by-price` and `defect.problem-user-images` — and this time not
@@ -343,6 +363,14 @@ that actually distinguishes the new page from the old — a count of one, a know
 sort order, six images. Verified at one worker and at twelve, six runs each,
 zero failures; and mutation-tested by reversing the sort and by clicking the
 second product while asserting the first, both of which still fail.
+
+A relative of it turned up on 22 December 2026. `catalogue.fits-a-phone` scrolled
+to the last add button and then found it off the screen, 3 times in 40. The
+product photos reserve no space, so the page goes from about 2,500 to 5,300
+pixels tall as they load, and a scroll made before that no longer points at the
+button. Here the early thing was an action, not a read, and `expect` could not
+help: it waits, but it does not scroll again. The test now waits for the photos
+first, and passed 60 times in 60 in each package.
 
 **Trade-off.** Each of those waits is a place where a genuinely broken page now
 takes five seconds to be discovered instead of failing immediately, and the

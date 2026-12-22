@@ -42,7 +42,7 @@ page that is fine.
 > **A red test is never fixed by a retry.** `retries: 1` in CI buys a suite
 > that does not cry wolf, and it pays for that by making a real intermittent
 > bug invisible until someone reads the log. That is a trade, not a solution —
-> see [decision 10](decisions.md#10-the-flake-was-not-what-it-looked-like-twice).
+> see [decision 10](decisions.md#10-the-flake-was-not-what-it-looked-like-three-times).
 
 ## Worked examples from this repo
 
@@ -55,7 +55,7 @@ Playwright refuses to click a moving element. That story fit, and the fix built
 on it passed 42 local runs. It was still wrong — throttling the CPU twentyfold
 reproduced the failure _with the fix in place_.
 
-What the log had said all along:
+What the log had said all along, a few lines of it:
 
 ```
 2 × waiting for element to be visible, enabled and stable
@@ -64,13 +64,17 @@ What the log had said all along:
   - element is not visible
 ```
 
-`element is not visible`, not `unstable` and not `intercepted`. The menu never
-opened at all — the first click landed before React bound its handler and was
-swallowed. Waiting longer cannot help a click that did not happen.
+`element is not visible`, not `unstable` and not `intercepted`. That ruled out
+the slide. The second diagnosis read it as a menu that never opened, because the
+first click had been swallowed, and clicked again until `aria-hidden` said the
+menu was open. It came back in December, failing just after `aria-hidden` had
+said so. The menu does open, and a timer in the menu component hides it if the
+click lands in the wrong few milliseconds:
+[decision 10](decisions.md#10-the-flake-was-not-what-it-looked-like-three-times).
 
-**The lesson for triage:** the failure message was precise from the first run,
-and a plausible theory was allowed to override it. Read what the tool actually
-says before deciding what it means.
+**The lesson for triage:** the message ruled out the first theory from the first
+run, and it did not prove the second. A diagnosis of an intermittent failure is
+a guess until you can make the failure happen on demand.
 
 ### The one that looked like APP-CHANGED and was TEST-BUG
 
