@@ -107,7 +107,9 @@ for (const pkg of PACKAGES) {
 }
 
 if (found === 0) {
-  console.error('\n✖ allure — no results found. Run `pnpm test` first.\n')
+  console.error(
+    '\n✖ allure — no results found. Run `pnpm test:allure` first: a plain `pnpm test` writes none.\n',
+  )
   process.exit(1)
 }
 

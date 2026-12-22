@@ -11,7 +11,9 @@ than testing it:
 
 - **Dialogs, dismissed several ways in turn**, because no single strategy is
   reliable — cookie banners, marketing overlays, announcements that appear only
-  under some conditions.
+  under some conditions. Playwright's `page.addLocatorHandler()` takes one that can
+  appear at any moment: it runs your dismissal when the overlay gets in the way of
+  an action, so no test has to look for it.
 - **Overlays, polled until they are gone**, because the page offers no event to
   wait on.
 - **Bot protection.** A CAPTCHA is the site working as intended, and a suite has
@@ -32,8 +34,14 @@ hostile site would mostly measure which style hid the workarounds better.
 
 Stable locators need a handle the application publishes, and you cannot add
 test ids to someone else's markup. A suite can be careful in every other respect
-and still have to find each element by CSS structure — so a redesign that
+and still have to find some elements by CSS structure — so a redesign that
 changes nothing a user sees breaks it anyway.
+
+Try what the user sees before the structure. `getByRole('button', { name: … })`,
+`getByLabel()` and `getByText()` need nothing from the site's developers and are
+what Playwright recommends first. They cost a break when the wording or the
+language changes, and they need a page whose buttons are buttons. Structure is
+what is left when an element has neither a role and name nor a test id.
 
 Saucedemo ships `data-test` attributes, so here the contract exists — which
 turns "ask your developers for test ids" from an opinion into a claim this repo
@@ -50,7 +58,9 @@ Those six are three selectors, each listed in `scripts/check-claims.mjs` with
 its reason, and `check:claims` fails on a fourth appearing or on one of the
 three falling out of use. Two are the burger menu: the button, because the
 published `data-test` sits on the image inside it and the button intercepts the
-click, and the panel whose `aria-hidden` the suite waits on. The third is the
+click, and the panel whose `aria-hidden` the suite waits on. The button also
+answers to `getByRole('button', { name: 'Open Menu' })`, which on a site without
+ids would be the one to use. The third is the
 product image, and it is listed honestly: nothing here explains why it is bound
 to layout classes, and if the application publishes a test id for it, that is
 what it should use.

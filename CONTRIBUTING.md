@@ -42,7 +42,8 @@ pnpm --filter @swag-lab/locator-first exec playwright test --grep @smoke
 
 Watch out for `--grep` with a journey group: **`--grep @auth` matches nothing**,
 because these journeys are grouped by spec file rather than by tag. Only
-`@smoke` is a tag. Name the file instead.
+`@smoke` is a tag. Name the file instead, or the journey: its id is in the test's
+title, so `--grep "cart.add-updates-badge"` runs that one.
 
 Playwright says so plainly — `Error: No tests found`, exit 1 — so locally this
 costs you a second. It matters more from the dashboard, where the same exit
@@ -58,26 +59,31 @@ holds the dispatchable scopes against the spec files for that reason.
   failure into a slow one, so it hides exactly the class of bug that matters —
   [decision 10](docs/decisions.md#10-the-flake-was-not-what-it-looked-like-three-times)
   is the worked example. When investigating a flake, pass `--retries=0` or you
-  will measure nothing.
+  will measure nothing, and `--trace=retain-on-failure` with it: the configured
+  trace is recorded on the first retry, so with no retries there is none.
 
 ## Proving a test can fail
 
 Nothing is done until you have watched the test go red for the right reason.
 
-The trap here is specific to TypeScript: **an early `if (true) return` is
-stripped before it reaches the browser**, so the mutation never runs and the
-test passes. That looks identical to a test that does not care, and it fails in
-the safe-looking direction — it reports a gap that is not there. Change the
-expected value to something impossible instead:
+The trap is to switch the assertion off. **A test with its assertion removed or
+skipped always passes**, however good the assertion was, so a green run after
+that says nothing. Make the assertion wrong instead, or better, break what it is
+about:
 
 ```ts
-// Not this — TypeScript removes the unreachable code.
+// Not this — with the assertion skipped, any test passes.
 if (true) return
 await expect(badge).toHaveText(String(count))
 
 // This — the assertion runs and cannot pass.
 await expect(badge).toHaveText(String(count + 99))
 ```
+
+An impossible value shows that the assertion runs. Only a broken application
+shows that it would notice: that is what
+[decision 11](docs/decisions.md#11-the-application-was-mutated-and-seven-tests-asserted-less-than-they-claimed)
+did, and it found seven tests that asserted less than they claimed.
 
 Two assertions already shipped here that were green and would have stayed green
 through the bug they existed to catch. Both were found by reading, not by
@@ -93,8 +99,8 @@ else. `pnpm verify` is the gate, and it is on you to run it:
 pnpm verify
 ```
 
-which is `format:check → lint → type-check → check:journeys → check:claims →
-test`, the same sequence CI runs in `.github/workflows/verify.yml`.
+which is `format:check → lint → type-check → check:journeys → check:failures →
+check:claims → test`, the same sequence CI runs in `.github/workflows/verify.yml`.
 
 ### The pre-commit hook
 
@@ -140,7 +146,8 @@ both styles make, and it held in neither until this check made it hold.
 1. **Add the id and claim** to `packages/shared-journeys/src/journeys.ts`. The
    `claim` is what a report should say, in product words — not a description of
    the test. Set `smoke: true` only if it belongs in the smoke slice — the
-   `smoke` scope the dashboard can dispatch, and `pnpm test:smoke`.
+   `smoke` scope of `on-demand.yml`, and `pnpm test:smoke` — and then put `@smoke`
+   in the title of the test in both packages, or `check:journeys` fails.
 2. **Write it in both packages**, each in its own idiom:
    - `locator-first` — a locator in `src/locators/`, and any clicking or
      waiting in `src/pages/index.ts`. A locator resolves and never acts.
@@ -149,7 +156,8 @@ both styles make, and it held in neither until this check made it hold.
 3. **Tag it** with `journey('the.id')` so `check:journeys` can see it. The id
    is typed, so a typo is a compile error rather than a journey silently going
    uncovered.
-4. **Prove it can fail**, then `pnpm verify`.
+4. **Prove it can fail**, then `pnpm verify`. `check:claims` will name every
+   document whose count is now one short.
 
 ### If it belongs in a new journey group
 
@@ -170,8 +178,9 @@ contract — the cost recorded in
 It dispatches nothing now ([decision 13](docs/decisions.md#13-a-daily-run-reports-to-the-dashboard-because-the-dashboard-dispatches-nothing)).
 
 Assert against data the test created. There is no contract here and no way to
-seed state — the application _is_ the specification — so a global count like
-`toHaveCount(6)` passes today and proves nothing.
+seed state — the application _is_ the specification — so a count the test did not
+create is somebody else's number. The one exception is a fixed catalogue, where
+the count is the claim: `catalogue.lists-products` expects 6.
 [docs/triage.md](docs/triage.md#where-the-expected-value-comes-from) ranks the
 oracles worth trusting.
 

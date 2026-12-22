@@ -8,7 +8,7 @@ goes wrong twice.
 
 ## What this repo is
 
-A portfolio piece: the same twenty UI journeys built two ways against one
+A portfolio piece: the same twenty-one UI journeys built two ways against one
 application, so the approaches can be compared. The audience is engineers who
 will read the reasoning and ask about it — so **`docs/decisions.md` is the
 deliverable, not an artifact of the code**. Anything that cannot be explained in
@@ -38,10 +38,9 @@ you have watched it go red for the right reason. Two vacuous assertions already
 shipped here and were found by reading, not by failing — see decision 8 — and
 seven more were found by breaking the application on purpose — see decision 11.
 
-Mutations must change behaviour **the runtime actually executes**. An early
-`if (true) return` is stripped by TypeScript and never reaches the browser, so
-it reports a gap that is not there. Change the expected value to something
-impossible instead.
+Never test a test by removing or skipping its assertion: that always passes, so it
+reports a gap that is not there. Change the expected value to something
+impossible, or break the application.
 
 **2. A locator resolves; it never acts.** In `locator-first`, anything in
 `src/locators/` returns a `Locator` and clicks nothing. Behaviour — clicking,
@@ -51,7 +50,8 @@ style _is_.
 
 **3. Assert against data the test created.** There is no contract here and no
 seedable state: the application is the specification. Add three items and assert
-three. Never assert a global count the test did not create — see
+three. Never assert a global count the test did not create, except the fixed
+catalogue's own size — see
 [docs/triage.md](docs/triage.md#where-the-expected-value-comes-from).
 
 **4. Never fix a flaky test by waiting longer.** Find out what the failure
@@ -129,7 +129,9 @@ _and_ the prose that quotes its numbers — and if any document disagrees with
 ```bash
 pnpm verify        # what CI runs: format, lint, types, journeys, claims, tests
 pnpm test          # both packages
-pnpm allure        # merge both packages into one report
+pnpm test:allure   # both packages, writing Allure results; a plain test does not
+pnpm allure        # merge those results into one report
+pnpm allure:open   # serve it and open it in a browser
 ```
 
 ## Working style
