@@ -14,19 +14,19 @@ non-comment, non-blank lines.
 
 |           | `locator-first` | `page-first` |
 | --------- | --------------- | ------------ |
-| source    | 82              | 258          |
-| tests     | 342             | 276          |
-| **total** | **424**         | **534**      |
+| source    | 80              | 264          |
+| tests     | 351             | 276          |
+| **total** | **431**         | **540**      |
 
-`locator-first` is smaller overall by 110 lines, and the split is the
+`locator-first` is smaller overall by 109 lines, and the split is the
 interesting part: its source is under half the size, while its tests are
 longer. That is the trade made visible — the knowledge has to live somewhere,
 and this style puts more of it in the test.
 
 The gap widened as the suite grew. At ten journeys it was 40 lines; at twenty
-it was 92; at twenty-one it is 110. The twenty-first, the list at a phone's
-width, shows it at its plainest: five methods on `InventoryPage` (38 lines of
-source) against 37 lines in `locator-first`'s test, which reuses the locators it
+it was 92; at twenty-one it is 109. The twenty-first, the list at a phone's
+width, shows it at its plainest: five methods on `InventoryPage` (45 lines of
+source) against 46 lines in `locator-first`'s test, which reuses the locators it
 already had. `page-first` pays a fixed cost per behaviour — a method on a page
 object — where `locator-first` pays it once per selector and then reuses it
 from the test, so the two do not scale the same way. That is a finding about
