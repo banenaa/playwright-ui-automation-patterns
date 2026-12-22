@@ -95,8 +95,9 @@ just has no report link.
 
 ## Status
 
-Both suites cover all twenty-one journeys — 21 tests each, green, every assertion
-proven able to fail by mutation before it was believed.
+Both suites cover all twenty-one journeys — 21 tests each, green. The tests are
+mutation-tested by hand, and two passes found nine that asserted less than they
+claimed (decisions 8 and 11).
 
 Two of those journeys exist to catch defects the application ships on purpose:
 `problem_user` rendering one image for six products, and Reset App State

@@ -22,8 +22,8 @@ on:
   schedule:
     # Asked for at 02:30 UTC daily, half an hour after the API suite's run.
     # GitHub starts a scheduled run when it gets to it, not on the minute: these
-    # have started 8 h 16 min to 9 h 38 min late (decision 13), so the half hour
-    # apart is a request, not a promise that the two never run at once.
+    # have started between one hour and 22 and a half hours late (decision 13), so
+    # the half hour apart is a request, not a promise that the two never run at once.
     - cron: '30 2 * * *'
   workflow_dispatch:
     inputs:
@@ -69,7 +69,11 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false # an explicit request should not cancel another
+  # An explicit request should not cancel another. `cancel-in-progress` covers the
+  # run in progress only; without `queue: max` a second waiting run would cancel
+  # the first.
+  cancel-in-progress: false
+  queue: max
 
 permissions:
   contents: read
@@ -102,12 +106,27 @@ jobs:
       # normalised once here rather than in every step below.
       - name: Resolve inputs
         id: opts
+        # Passed as environment variables, never written into the script through
+        # `${{ }}`: that pastes the text into the shell's own source, so a value
+        # with a quote in it becomes a command. Only someone with write access can
+        # send one here, but a workflow is copied to places where that is not so.
+        env:
+          STYLE: ${{ github.event.inputs.style || github.event.client_payload.style || 'both' }}
+          SCOPE: ${{ github.event.inputs.scope || github.event.client_payload.scope || 'smoke' }}
+          TAG: ${{ github.event.inputs.tag || github.event.client_payload.tag || 'all' }}
+          WORKERS: ${{ github.event.inputs.workers || github.event.client_payload.workers || '4' }}
+          RUN_ID: ${{ github.event.inputs.run_id || github.event.client_payload.run_id || '' }}
+          CI_REPORT: ${{ github.event_name == 'schedule' || github.event.inputs.report_as_ci == 'true' }}
         run: |
-          STYLE="${{ github.event.inputs.style || github.event.client_payload.style || 'both' }}"
-          SCOPE="${{ github.event.inputs.scope || github.event.client_payload.scope || 'smoke' }}"
-          TAG="${{ github.event.inputs.tag || github.event.client_payload.tag || 'all' }}"
-          WORKERS="${{ github.event.inputs.workers || github.event.client_payload.workers || '4' }}"
-          RUN_ID="${{ github.event.inputs.run_id || github.event.client_payload.run_id || '' }}"
+          # The form offers fixed choices for most of these; a payload does not.
+          # They end up in a command line below and in `$GITHUB_OUTPUT`, where a
+          # line break would add an output of its own.
+          refuse() { echo "::error::$1 is not a value this workflow accepts"; exit 1; }
+          case "$STYLE" in both|locator-first|page-first) ;; *) refuse style ;; esac
+          [[ "$SCOPE"   =~ ^[a-z-]+$ ]]              || refuse scope
+          [[ "$TAG"     =~ ^[a-z-]+$ ]]              || refuse tag
+          [[ "$WORKERS" =~ ^[0-9]{1,2}%?$ ]]         || refuse workers
+          [[ "$RUN_ID"  =~ ^[A-Za-z0-9._-]{0,80}$ ]] || refuse run_id
 
           # The daily run, or one started by hand to stand in for it, reports to
           # the dashboard as a CI run (decision 13). Nothing hands it an id —
@@ -115,7 +134,6 @@ jobs:
           # workflow run, which is unique per attempt and says where it came
           # from. The dashboard refuses an id it already holds, so a re-run
           # needs the attempt in it to be recorded at all.
-          CI_REPORT="${{ github.event_name == 'schedule' || github.event.inputs.report_as_ci == 'true' }}"
           if [ "$CI_REPORT" = "true" ]; then
             STYLE=both SCOPE=all TAG=all
             RUN_ID="ci-ui-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
@@ -245,7 +263,7 @@ jobs:
       # problem reading it cannot stop the totals from being sent: it is
       # `continue-on-error`, and the callback treats a missing file as no detail.
       - name: Collect the failures
-        if: always() && steps.opts.outputs.run_id != ''
+        if: always() && steps.opts.outcome == 'success'
         continue-on-error: true
         run: node .github/scripts/failures.mjs
 
@@ -319,8 +337,12 @@ jobs:
             const failureDetail = () => {
               if (!existsSync("failures.json")) return {}
               try {
-                const { failures, omitted } = JSON.parse(readFileSync("failures.json", "utf8"))
-                return failures?.length ? { failures, failuresOmitted: omitted ?? 0 } : {}
+                const { failures, omitted, flaky } = JSON.parse(readFileSync("failures.json", "utf8"))
+                return {
+                  ...(failures?.length ? { failures, failuresOmitted: omitted ?? 0 } : {}),
+                  // Passed on a retry, so inside `passed` above and told apart only here.
+                  ...(flaky?.length ? { flaky } : {}),
+                }
               } catch {
                 return {}
               }
@@ -372,6 +394,18 @@ jobs:
         with:
           name: playwright-report
           path: packages/*/playwright-report/
+          retention-days: 7
+
+      # A trace is recorded on the first retry, so there is one for every test
+      # that failed and for every one that passed on a retry. The HTML report
+      # carries its own copy; these open on their own with `playwright show-trace`.
+      - name: Upload the traces
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results
+          path: packages/*/test-results/
+          if-no-files-found: ignore
           retention-days: 7
 
   # GitHub turns a schedule off in a public repository after 60 days with no

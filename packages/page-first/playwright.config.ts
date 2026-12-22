@@ -17,8 +17,9 @@ export default defineConfig({
   fullyParallel: true,
 
   // A test that only passes on a retry is a test that is lying. Retries are on
-  // in CI only, and Playwright reports a test that passed only on a retry as
-  // flaky rather than as passed.
+  // in CI only, and Playwright marks a test that passed only on a retry as flaky.
+  // It still counts towards a green run, so the daily run names those tests to the
+  // dashboard, with the message of the attempt that failed.
   retries: process.env.CI ? 1 : 0,
   forbidOnly: !!process.env.CI,
 

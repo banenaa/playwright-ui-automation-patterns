@@ -17,6 +17,10 @@ import { PASSWORD, type User } from '@swag-lab/shared-journeys'
 export class LoginPage {
   constructor(private readonly page: Page) {}
 
+  private get error() {
+    return this.page.getByTestId('error')
+  }
+
   async open(): Promise<void> {
     await this.page.goto('/')
   }
@@ -47,7 +51,7 @@ export class LoginPage {
 
   async expectRefused(reason: RegExp): Promise<void> {
     await expect(this.page).not.toHaveURL(/inventory\.html/)
-    await expect(this.page.getByTestId('error')).toContainText(reason)
+    await expect(this.error).toContainText(reason)
   }
 
   /**
@@ -62,8 +66,7 @@ export class LoginPage {
    * different but equally vague message goes red and needs a human to look.
    */
   async expectRefusalRevealsNothing(): Promise<void> {
-    const error = this.page.getByTestId('error')
-    await expect(error).toBeVisible()
-    await expect(error).toContainText('Username and password do not match any user')
+    await expect(this.error).toBeVisible()
+    await expect(this.error).toContainText('Username and password do not match any user')
   }
 }

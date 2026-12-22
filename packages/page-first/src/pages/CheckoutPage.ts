@@ -5,6 +5,11 @@ import { expect } from '@playwright/test'
 export class CheckoutPage {
   constructor(private readonly page: Page) {}
 
+  /** One per product, in the cart and in the order summary alike. */
+  private get lines() {
+    return this.page.getByTestId('inventory-item')
+  }
+
   async begin(): Promise<void> {
     await this.page.getByTestId('checkout').click()
   }
@@ -60,13 +65,13 @@ export class CheckoutPage {
 
   /** Exactly these names, in this order — not names that merely contain them. */
   async expectOrderLists(names: string[]): Promise<void> {
-    await expect(this.page.getByTestId('inventory-item')).toHaveCount(names.length)
+    await expect(this.lines).toHaveCount(names.length)
     await expect(this.page.getByTestId('inventory-item-name')).toHaveText(names)
   }
 
   async expectBackInCartWith(count: number): Promise<void> {
     await expect(this.page).toHaveURL(/cart\.html/)
-    await expect(this.page.getByTestId('inventory-item')).toHaveCount(count)
+    await expect(this.lines).toHaveCount(count)
   }
 
   /** Both halves: the message, and that the step did not advance. */

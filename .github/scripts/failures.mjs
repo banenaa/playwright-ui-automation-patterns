@@ -16,7 +16,7 @@
  * page is read, not rendered.
  *
  * Usage: node .github/scripts/failures.mjs [packages-dir] [out-file]
- *   writes `failures.json` (default) with { failures, omitted }.
+ *   writes `failures.json` (default) with { failures, omitted, flaky }.
  */
 
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -62,26 +62,32 @@ export function didFail(test) {
 }
 
 /**
- * @param reports - `[{ style, report }]`, one per package, `report` being the
- *   parsed `results.json`
- * @returns the failures (at most MAX_FAILURES) and how many were left out
+ * A test that failed and then passed on a retry. Playwright counts it as passed,
+ * so the totals cannot say it happened; this is what does.
  */
-export function collectFailures(reports) {
+export function isFlaky(test) {
+  if (test.status !== undefined) return test.status === 'flaky'
+  const results = test.results ?? []
+  return results.at(-1)?.status === 'passed' && results.some((r) => r.status !== 'passed')
+}
+
+/** Every test `pick` chooses, described by the attempt `attemptOf` points at. */
+function collect(reports, pick, attemptOf) {
   const all = []
   for (const { style, report } of reports) {
     const walk = (suites) => {
       for (const suite of suites ?? []) {
         for (const spec of suite.specs ?? []) {
           for (const test of spec.tests ?? []) {
-            if (!didFail(test)) continue
-            const last = (test.results ?? []).at(-1)
+            if (!pick(test)) continue
+            const attempt = attemptOf(test.results ?? [])
             all.push({
               title: spec.title,
               file: spec.file,
               ...(spec.line ? { line: spec.line } : {}),
               style,
               tags: Array.isArray(spec.tags) ? spec.tags : tagsIn(spec.title),
-              message: firstLine(last?.error?.message ?? last?.errors?.[0]?.message),
+              message: firstLine(attempt?.error?.message ?? attempt?.errors?.[0]?.message),
             })
           }
         }
@@ -90,7 +96,24 @@ export function collectFailures(reports) {
     }
     walk(report.suites)
   }
-  return { failures: all.slice(0, MAX_FAILURES), omitted: Math.max(0, all.length - MAX_FAILURES) }
+  return all
+}
+
+/**
+ * @param reports - `[{ style, report }]`, one per package, `report` being the
+ *   parsed `results.json`
+ * @returns the failures (at most MAX_FAILURES), how many were left out, and the
+ *   tests that passed only on a retry (at most MAX_FAILURES too)
+ */
+export function collectFailures(reports) {
+  const failed = collect(reports, didFail, (results) => results.at(-1))
+  // The attempt that failed: the last one passed and has nothing to say.
+  const flaky = collect(reports, isFlaky, (results) => results.find((r) => r.status !== 'passed'))
+  return {
+    failures: failed.slice(0, MAX_FAILURES),
+    omitted: Math.max(0, failed.length - MAX_FAILURES),
+    flaky: flaky.slice(0, MAX_FAILURES),
+  }
 }
 
 /** Read every package's `results.json` under `dir`. */
@@ -108,4 +131,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const summary = collectFailures(readReports(dir))
   writeFileSync(out, JSON.stringify(summary))
   console.log(`failures: ${summary.failures.length} kept, ${summary.omitted} left out`)
+  // On the run's own page as well, for a run nobody reports to a dashboard.
+  for (const t of summary.flaky) {
+    console.log(`::warning title=Passed only on a retry::${t.style}: ${t.title} — ${t.message}`)
+  }
 }

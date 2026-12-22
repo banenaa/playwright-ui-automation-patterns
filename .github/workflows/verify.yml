@@ -17,6 +17,15 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
-      # `check:claims` derives every published figure from the tree, so CI is
-      # exactly where it belongs.
+      # `check:claims` derives the published figures that can drift from the tree,
+      # so CI is exactly where it belongs.
       - run: pnpm verify
+
+      # The trace of any test that needed a retry, whether or not it then passed.
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: test-results
+          path: packages/*/test-results/
+          if-no-files-found: ignore
+          retention-days: 7

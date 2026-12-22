@@ -246,7 +246,16 @@ for (const pkg of PACKAGES) {
 const users = brokenUserCount()
 if (users) {
   const NUMBERS = { four: 4, five: 5, six: 6, 4: 4, 5: 5, 6: 6 }
-  const claim = /(\w+) of (?:its |the )?(\w+)(?: accounts| users)?(?:[^.\n]*?)broken/i
+  const N = '(four|five|six|[4-6])'
+  // "five of its six users are broken", and "six accounts, five of them broken".
+  const CLAIMS = [
+    [new RegExp(`\\b${N} of (?:its |the )?${N}\\b[^.]{0,40}?broken`, 'gi'), 1, 2],
+    [
+      new RegExp(`\\b${N} accounts[^.]{0,60}?\\b${N} of (?:them|which)[^.]{0,20}?broken`, 'gi'),
+      2,
+      1,
+    ],
+  ]
 
   const DOCS = [
     'README.md',
@@ -257,29 +266,29 @@ if (users) {
     'packages/shared-journeys/src/users.ts',
   ]
 
-  let stated = 0
   for (const file of DOCS) {
+    // Read as running text. Line by line, a sentence that wraps between the
+    // number and "broken" is not seen, and for a time only two of the six were.
     const text = readFileSync(join(ROOT, file), 'utf8')
-    for (const line of text.split('\n')) {
-      const found = claim.exec(line)
-      if (!found) continue
-
-      const broken = NUMBERS[found[1].toLowerCase()]
-      const total = NUMBERS[found[2].toLowerCase()]
-      if (broken === undefined || total === undefined) continue
-
-      stated += 1
-      if (broken !== users.broken || total !== users.total) {
-        fail(
-          `${file}: claims ${found[1]} of ${found[2]} accounts are broken, ` +
-            `users.ts has ${users.broken} of ${users.total}`,
-        )
+      .replace(/\n\s*(?:\*|\/\/)?\s*/g, ' ')
+      .replace(/\*\*/g, '')
+    let here = 0
+    for (const [claim, brokenAt, totalAt] of CLAIMS) {
+      for (const found of text.matchAll(claim)) {
+        here += 1
+        const broken = NUMBERS[found[brokenAt].toLowerCase()]
+        const total = NUMBERS[found[totalAt].toLowerCase()]
+        if (broken !== users.broken || total !== users.total) {
+          fail(
+            `${file}: claims ${broken} of ${total} accounts are broken, ` +
+              `users.ts has ${users.broken} of ${users.total}`,
+          )
+        }
       }
     }
-  }
-
-  if (stated === 0) {
-    fail('no document states how many accounts are broken — did the wording change?')
+    // Every file listed states it. One that stops matching was reworded past
+    // this check, which is how a wrong copy would go unseen.
+    if (here === 0) fail(`${file}: could not find how many accounts are broken`)
   }
 }
 

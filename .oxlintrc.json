@@ -4,6 +4,7 @@
     "correctness": "error",
     "suspicious": "warn"
   },
+  "options": { "typeAware": true },
   "ignorePatterns": [
     "**/node_modules/**",
     "**/test-results/**",
@@ -13,6 +14,8 @@
     "**/allure-results/**"
   ],
   "rules": {
+    "typescript/no-floating-promises": "error",
+    "typescript/consistent-type-imports": "error",
     "no-unused-vars": ["error", { "argsIgnorePattern": "^_", "varsIgnorePattern": "^_" }]
   }
 }
