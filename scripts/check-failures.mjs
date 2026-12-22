@@ -15,6 +15,7 @@ import {
   collectFailures,
   didFail,
   firstLine,
+  isFlaky,
   tagsIn,
 } from '../.github/scripts/failures.mjs'
 
@@ -160,6 +161,35 @@ check('the message comes from the last attempt, and from errors[] when error is 
   }
   const r = collectFailures([{ style: 'a', report: report(spec('x', [t])) }])
   assert.equal(r.failures[0].message, 'last attempt')
+})
+
+check('a test that passed only on a retry is named, with what the failed attempt said', () => {
+  const wobbly = {
+    status: 'flaky',
+    results: [{ status: 'failed', error: { message: 'menu never opened' } }, { status: 'passed' }],
+  }
+  const r = collectFailures([
+    {
+      style: 'a',
+      report: report(
+        spec('wobbles', [wobbly]),
+        spec('fine', [test('expected')]),
+        spec('broken', [test('unexpected', 'x')]),
+      ),
+    },
+  ])
+  assert.deepEqual(
+    r.flaky.map((f) => [f.title, f.message]),
+    [['wobbles', 'menu never opened']],
+  )
+  assert.deepEqual(
+    r.failures.map((f) => f.title),
+    ['broken'],
+  )
+  assert.equal(isFlaky({ results: [{ status: 'timedOut' }, { status: 'passed' }] }), true)
+  assert.equal(isFlaky({ results: [{ status: 'passed' }] }), false)
+  assert.equal(isFlaky({ results: [{ status: 'failed' }, { status: 'failed' }] }), false)
+  assert.equal(isFlaky({ results: [{ status: 'skipped' }] }), false)
 })
 
 console.log(`✓ check:failures — ${checks} checks on the failure summary the callback carries`)

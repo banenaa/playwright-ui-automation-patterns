@@ -14,24 +14,27 @@ non-comment, non-blank lines.
 
 |           | `locator-first` | `page-first` |
 | --------- | --------------- | ------------ |
-| source    | 80              | 264          |
+| source    | 80              | 282          |
 | tests     | 351             | 276          |
-| **total** | **431**         | **540**      |
+| **total** | **431**         | **558**      |
 
-`locator-first` is smaller overall by 109 lines, and the split is the
-interesting part: its source is under half the size, while its tests are
+`locator-first` is smaller overall by 127 lines, and the split is the
+interesting part: its source is under a third of the size, while its tests are
 longer. That is the trade made visible — the knowledge has to live somewhere,
 and this style puts more of it in the test.
 
-The gap widened as the suite grew. At ten journeys it was 40 lines; at twenty
-it was 92; at twenty-one it is 109. The twenty-first, the list at a phone's
-width, shows it at its plainest: five methods on `InventoryPage` (45 lines of
+The gap in lines widened as the suite grew, and mostly because the suite did. As a
+ratio, `page-first` was 1.18 times the size at ten journeys, about 1.24 at twenty
+and 1.25 at twenty-one. It is 1.29 now, and that last step is not a journey: on
+22 December its page objects began naming each shared control once instead of
+repeating the selector, which took 18 lines (below). The twenty-first journey, the
+list at a phone's width, shows where the lines go: five methods on `InventoryPage` (45 lines of
 source) against 46 lines in `locator-first`'s test, which reuses the locators it
 already had. `page-first` pays a fixed cost per behaviour — a method on a page
 object — where `locator-first` pays it once per selector and then reuses it
-from the test, so the two do not scale the same way. That is a finding about
-the styles rather than about this suite's size, and it is why these figures are
-checked in CI rather than written down once.
+from the test. Four points on one small suite suggest a slightly growing share, and
+do not establish a rule for a larger one; the figures are checked in CI because
+they move.
 
 One movement is a worked example of the same trade. Three tests
 were reading the DOM before it had settled, and fixing them cost
@@ -54,20 +57,33 @@ The `locator-first` equivalent spells out the URL check and the error locator
 in the test. Someone skimming to learn what the suite covers gets there faster
 in `page-first`.
 
-**`locator-first` absorbs a new assertion without ceremony.** The
-wrong-password test asserts on the _absence_ of detail — that the error does
-not name which field was wrong. In `locator-first` that is three lines in the
-test, using the locator that already exists. In `page-first` it required a new
-method, `expectRefusalRevealsNothing`, because a test cannot reach the error
-element at all.
+**`locator-first` absorbs a new assertion without ceremony.** The journey at a
+phone's width asked things nobody had asked of the list before: is it one column,
+is every add button inside the screen. In `locator-first` those are lines in the
+test, on locators that already existed. In `page-first` they are five new methods,
+because a test cannot reach the elements at all.
 
 That is the style's design working as intended, and it is also its cost: every
-unanticipated assertion is a round trip through the page object.
+unanticipated assertion is a round trip through the page object. It is not every
+assertion: a message the page object already checks takes a new argument to
+`expectRefused` and no new method. (`expectRefusalRevealsNothing`, which this
+document used to offer as its example, is one of those. It has a name because the
+name says why, not because it had to.)
 
-**`locator-first` makes a selector change a one-file change.** Moving a control
-touches `src/locators/` and nothing else — no page object opens, no test
-changes. `page-first` spreads its selectors across the methods that use them,
-so the same change is a search.
+**A selector change is one line in either, if the page object is written with care.**
+This document used to give this one to `locator-first`, on the ground that
+`page-first` spread its selectors across its methods. It did: one of them was
+written out ten times. That was how these page objects had been written and not what
+the style requires. Each control that more than one method uses is a private getter
+now. What is left is where the pressure comes from: in `locator-first` there is no
+other place to put a selector, and in `page-first` it takes somebody noticing the
+second use.
+
+**There is a middle, and it is what Playwright's own guide shows.** Its
+[page object example](https://playwright.dev/docs/pom) has locators as `readonly`
+fields of the class next to the methods, and the test may use both. Neither package
+does that, on purpose: the two here are the ends of the range, because the ends are
+easier to compare. A team starting today would probably begin in the middle.
 
 ## Where the difference did not show up
 

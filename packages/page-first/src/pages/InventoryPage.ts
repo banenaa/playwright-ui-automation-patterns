@@ -5,6 +5,30 @@ import { expect } from '@playwright/test'
 export class InventoryPage {
   constructor(private readonly page: Page) {}
 
+  /*
+   * What more than one method uses is named once here, so a control that moves is
+   * one line in this file. A selector a single method uses stays in that method.
+   */
+  private get products() {
+    return this.page.getByTestId('inventory-item')
+  }
+
+  private get productNames() {
+    return this.page.getByTestId('inventory-item-name')
+  }
+
+  private get productPrices() {
+    return this.page.getByTestId('inventory-item-price')
+  }
+
+  private get sortControl() {
+    return this.page.getByTestId('product-sort-container')
+  }
+
+  private get cartLink() {
+    return this.page.getByTestId('shopping-cart-link')
+  }
+
   /** Bound to layout classes rather than a `data-test` — `check:claims` lists why that is allowed. */
   private get images() {
     return this.page.locator('.inventory_item_img img')
@@ -29,7 +53,7 @@ export class InventoryPage {
   }
 
   async openCart(): Promise<void> {
-    await this.page.getByTestId('shopping-cart-link').click()
+    await this.cartLink.click()
   }
 
   /*
@@ -47,8 +71,8 @@ export class InventoryPage {
    */
   async sortByPriceAscending(): Promise<void> {
     const before = await this.prices()
-    await this.page.getByTestId('product-sort-container').selectOption('lohi')
-    await expect(this.page.getByTestId('inventory-item-price')).toHaveText(
+    await this.sortControl.selectOption('lohi')
+    await expect(this.productPrices).toHaveText(
       [...before].sort((a, b) => Number(a.replace('$', '')) - Number(b.replace('$', ''))),
     )
   }
@@ -56,15 +80,15 @@ export class InventoryPage {
   /** The same wait, for the other direction: the control's price high-to-low. */
   async sortByPriceDescending(): Promise<void> {
     const before = await this.prices()
-    await this.page.getByTestId('product-sort-container').selectOption('hilo')
-    await expect(this.page.getByTestId('inventory-item-price')).toHaveText(
+    await this.sortControl.selectOption('hilo')
+    await expect(this.productPrices).toHaveText(
       [...before].sort((a, b) => Number(b.replace('$', '')) - Number(a.replace('$', ''))),
     )
   }
 
   /** Prices as they are shown, in the order they are shown. */
   async prices(): Promise<string[]> {
-    return this.page.getByTestId('inventory-item-price').allTextContents()
+    return this.productPrices.allTextContents()
   }
 
   /** Image sources, for the tests that care what is actually rendered. */
@@ -73,21 +97,21 @@ export class InventoryPage {
   }
 
   async expectProductCount(count: number): Promise<void> {
-    await expect(this.page.getByTestId('inventory-item')).toHaveCount(count)
-    await expect(this.page.getByTestId('inventory-item-name')).toHaveCount(count)
-    await expect(this.page.getByTestId('inventory-item-price')).toHaveCount(count)
+    await expect(this.products).toHaveCount(count)
+    await expect(this.productNames).toHaveCount(count)
+    await expect(this.productPrices).toHaveCount(count)
     await expect(this.images).toHaveCount(count)
   }
 
   async expectEveryPriceFormatted(): Promise<void> {
-    for (const price of await this.page.getByTestId('inventory-item-price').all()) {
+    for (const price of await this.productPrices.all()) {
       await expect(price).toHaveText(/^\$\d+\.\d{2}$/)
     }
   }
 
   /** A count says an element exists, not that it says or shows anything. */
   async expectEveryNameAndImagePresent(): Promise<void> {
-    for (const name of await this.page.getByTestId('inventory-item-name').all()) {
+    for (const name of await this.productNames.all()) {
       await expect(name).toHaveText(/\S/)
     }
     for (const image of await this.images.all()) {
@@ -97,9 +121,9 @@ export class InventoryPage {
 
   /** Every product starts at the same left edge: one column, of more than one product. */
   async expectOneColumn(): Promise<void> {
-    const lefts = await this.page
-      .getByTestId('inventory-item')
-      .evaluateAll((items) => items.map((item) => Math.round(item.getBoundingClientRect().left)))
+    const lefts = await this.products.evaluateAll((items) =>
+      items.map((item) => Math.round(item.getBoundingClientRect().left)),
+    )
     expect(lefts.length).toBeGreaterThan(1)
     expect(new Set(lefts).size).toBe(1)
   }
@@ -115,7 +139,7 @@ export class InventoryPage {
   /** The menu and the cart are on the first screen, without scrolling. */
   async expectMenuAndCartInReach(): Promise<void> {
     await expect(this.menuButton).toBeInViewport()
-    await expect(this.page.getByTestId('shopping-cart-link')).toBeInViewport()
+    await expect(this.cartLink).toBeInViewport()
   }
 
   /** Every add button lies inside the screen's width, so none is cut off. */
@@ -163,27 +187,25 @@ export class InventoryPage {
   /** Sorts A-to-Z, and waits for the list to be in that order. */
   async sortByNameAscending(): Promise<void> {
     const before = await this.names()
-    await this.page.getByTestId('product-sort-container').selectOption('az')
-    await expect(this.page.getByTestId('inventory-item-name')).toHaveText([...before].sort())
+    await this.sortControl.selectOption('az')
+    await expect(this.productNames).toHaveText([...before].sort())
   }
 
   /** Sorts Z-to-A, and waits for the list to be in that order. */
   async sortByNameDescending(): Promise<void> {
     const before = await this.names()
-    await this.page.getByTestId('product-sort-container').selectOption('za')
-    await expect(this.page.getByTestId('inventory-item-name')).toHaveText(
-      [...before].sort().reverse(),
-    )
+    await this.sortControl.selectOption('za')
+    await expect(this.productNames).toHaveText([...before].sort().reverse())
   }
 
   async names(): Promise<string[]> {
-    return this.page.getByTestId('inventory-item-name').allTextContents()
+    return this.productNames.allTextContents()
   }
 
   async openFirstProduct(): Promise<{ name: string; price: string }> {
-    const name = (await this.page.getByTestId('inventory-item-name').first().textContent()) ?? ''
-    const price = (await this.page.getByTestId('inventory-item-price').first().textContent()) ?? ''
-    await this.page.getByTestId('inventory-item-name').first().click()
+    const name = (await this.productNames.first().textContent()) ?? ''
+    const price = (await this.productPrices.first().textContent()) ?? ''
+    await this.productNames.first().click()
     return { name, price }
   }
 
@@ -203,9 +225,9 @@ export class InventoryPage {
    */
   async expectShowingProduct(product: { name: string; price: string }): Promise<void> {
     await expect(this.page).toHaveURL(/inventory-item\.html/)
-    await expect(this.page.getByTestId('inventory-item-name')).toHaveCount(1)
-    await expect(this.page.getByTestId('inventory-item-name')).toHaveText(product.name)
-    await expect(this.page.getByTestId('inventory-item-price')).toHaveText(product.price)
+    await expect(this.productNames).toHaveCount(1)
+    await expect(this.productNames).toHaveText(product.name)
+    await expect(this.productPrices).toHaveText(product.price)
   }
 
   /*
@@ -251,6 +273,6 @@ export class InventoryPage {
   }
 
   async expectCartHolds(count: number): Promise<void> {
-    await expect(this.page.getByTestId('inventory-item')).toHaveCount(count)
+    await expect(this.products).toHaveCount(count)
   }
 }

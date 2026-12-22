@@ -70,11 +70,17 @@ reputation: an unused import, which is the error `typescript-eslint` had
 already caught once in this repo's own scripts. It catches it, and found a
 second real issue on the first run.
 
-**Trade-off.** `oxlint` has no type-aware rules, so
-`consistent-type-imports` — which matters under `verbatimModuleSyntax` — is no
-longer enforced automatically. `tsc` still catches the failures that rule
-prevents; it simply reports them later than a linter would. The other cost is
-divergence: the two repos no longer share a lint config, and a reader moving
+_Corrected, 22 December 2026._ This entry used to give the cost as losing
+`consistent-type-imports`, for want of type-aware rules. That rule does not need
+types and only had to be switched on. The rule that was missing is
+`no-floating-promises`: an `expect` without its `await` passed both the linter and
+`tsc`, and such an assertion may never be waited for. Both are errors now, the second through
+`oxlint --type-aware` and `oxlint-tsgolint`, and taking one `await` out of a page
+object was seen to fail the lint.
+
+**Trade-off.** Type-aware linting is a second binary with its own version, built on
+the same Go compiler as TS 7, so the two can hold each other up after all. The
+other cost is divergence: the two repos no longer share a lint config, and a reader moving
 between them meets two setups.
 
 ## 5. Mutation testing, and one mutation that lied
@@ -150,7 +156,7 @@ wrong by roughly 50%.
 Nothing was lying. Someone wrote true numbers and the tree moved underneath
 them, which is what always happens to a figure written in prose.
 
-`check:claims` derives every published number from the tree — journeys from the
+`check:claims` derives the published numbers that can drift from the tree — journeys from the
 shared package's declaration, tests from the spec files, line counts by the
 same non-comment measure the table claims to use — and fails when a document
 disagrees. It earned its place twice during the change that added it: once
@@ -182,13 +188,15 @@ one behind or twenty, while its own failure message claimed to describe the
 defect precisely. It now adds three and asserts exactly three.
 
 **Cancelling checkout** asserted the cart still held one item — the one item
-`beforeEach` had added. That assertion is identical whether cancel preserves
-the cart or wipes it on a page it never touched, because the count of one was
-never at risk. It now adds a second item first and names both products, so the
-count can only be right if cancel preserved what was there.
+`beforeEach` had added — and never which. A cancel that lost part of a cart, or
+swapped its contents, would have passed. It now adds a second item first and names
+both products.
 
 Both were mutation-tested afterwards: replacing cancel with an explicit
-emptying of the cart turns the new test red, and the old one would have passed.
+emptying of the cart turns the new test red. _Corrected, 22 December 2026:_ this
+entry said the old one would have passed that. It would not; rebuilt from this
+description, it fails with a count of 0. The second item earns its place on a
+partial loss, not on an empty cart.
 
 **Trade-off.** Both fixes make their tests longer and more specific: three
 items where one would do, two named products where a count sufficed. That is a
@@ -513,7 +521,8 @@ farthest add button made to ignore a tap. `page-first` grew five methods on `Inv
 `locator-first` 37 lines of test and no new locator; the menu button, used twice now in `page-first`, is one getter,
 so the count of structure-bound locators stays at six.
 
-**Cost.** One phone, not a range: a layout that breaks only at 320px, or only in landscape, passes. The cart and
+**Cost.** It is a phone's width and not a phone: a desktop browser in a narrow window, without `isMobile` or
+touch, so the "tap" is a mouse click and anything keyed to a touch screen is not exercised. One size, not a range: a layout that breaks only at 320px, or only in landscape, passes. The cart and
 checkout are not run at a phone's width. And `toBeInViewport` says an element is on the screen, not that nothing
 covers it; a tap that lands on an overlay instead is caught only for the farthest add button, which is actually
 tapped.
@@ -563,7 +572,8 @@ exists for.
 - **The time is a request.** GitHub starts a scheduled run when it gets to
   it, and its documentation says a run can be delayed at busy times. Measured
   over the first six days (25–30 November), this one started between
-  8 h 16 min and 9 h 38 min after the time in the cron line. Nothing depends on
+  8 h 16 min and 9 h 38 min after the time in the cron line. _Later:_ over 27 days, to 22 December,
+  between one hour and 22 and a half. Nothing depends on
   the hour — the row says when it ran — but the cron line is not when the
   dashboard's newest real run will appear, and the two suites' half hour apart
   does not keep them from running at once.

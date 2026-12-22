@@ -76,11 +76,9 @@ test.describe('Checking out', () => {
     /*
      * A second item, added before cancelling.
      *
-     * beforeEach puts exactly one thing in the cart, so "one item is still
-     * here" after cancel proves nothing — it passes equally if cancel wiped
-     * the cart and the one item is beforeEach's, on a page cancel never
-     * touched. Two items mean the count can only be right if cancel preserved
-     * what was there.
+     * With one item in the cart, "one item is still here" catches a cancel that
+     * empties it, and misses one that loses part of it or keeps the wrong thing.
+     * Two items, both named below, are what a partial loss shows up against.
      */
     await page.goto('/inventory.html')
     await inventory.addToCart(BIKE_LIGHT)
