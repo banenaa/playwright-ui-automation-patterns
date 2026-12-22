@@ -94,10 +94,14 @@ test of nothing.
 Each test signs in from scratch through the browser. There is no
 `storageState` reuse and no shared session.
 
-That is slower than it needs to be, and it is the honest shape for this
-application: the cart lives in the browser's own storage, so a shared session
-would let one test's cart leak into another's assertions. Signing in is a
-second or two; a cross-test leak is an afternoon.
+That is slower than it needs to be, and it is chosen for being simple, not for
+being safer. `storageState` would be as separate: Playwright gives every test a
+browser context of its own, and two contexts started from one saved login do not
+see each other's cart. Until 22 December 2026 this page said they would, which
+was wrong; tried, the second context's cart was empty. Signing in here takes a
+second or two, and there is no file of saved state to create, refresh or explain.
+A saved login becomes unsafe when tests change what the _server_ keeps for the
+one account they share. saucedemo keeps nothing.
 
 Tests within a file run in parallel, and the on-demand workflow runs both
 packages at once — they bind no ports and share no state, unlike the API sibling
