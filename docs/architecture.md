@@ -114,7 +114,9 @@ pnpm test              # both packages
 pnpm test:locator      # one style
 pnpm test:page         # the other
 pnpm verify            # format, lint, types, journey parity, claims, tests
-pnpm allure            # merge both packages into one report
+pnpm test:allure       # both packages, writing Allure results as CI does
+pnpm allure            # merge those results into one report
+pnpm allure:open       # serve it and open it in a browser
 ```
 
 CI adds `retries: 1`, which is a trade rather than a convenience —

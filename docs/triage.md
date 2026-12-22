@@ -35,6 +35,11 @@ Is our expectation correct?   ── no ──▶  TEST-BUG
                                       APP-CHANGED
 ```
 
+**FLAKY is where a failure waits, not where it ends.** "Intermittent" describes
+the symptom. Find the cause and class it again: a test that reads too early is a
+TEST-BUG, and an application that sometimes answers wrongly is a defect in the
+application, whoever has to live with it.
+
 Running it backwards is the expensive mistake. Start by assuming the site
 changed, and every slow runner becomes an afternoon of reading diffs against a
 page that is fine.
@@ -130,11 +135,14 @@ and under enough load to provoke a timing problem:
 
 ```bash
 pnpm --filter @swag-lab/locator-first exec playwright test tests/defects.spec.ts \
-  --repeat-each=5 --workers=8 --retries=0
+  --repeat-each=5 --workers=8 --retries=0 --trace=retain-on-failure
 ```
 
 `--retries=0` matters. With retries on, a flake reports as a pass and the thing
-being measured disappears.
+being measured disappears. `--trace` matters because of it: the configured trace
+is recorded on the first retry, so with no retries there is none. Each failure
+prints the command that opens its trace, `playwright show-trace …`, which shows
+the page before and after every step. Read that before forming a theory.
 
 A local machine is often too fast to reproduce a CI timing bug. When it will
 not fail locally, throttle it:
@@ -160,8 +168,10 @@ consult. Three sources, in order of how much they can be trusted:
    someone else's application. Use it only when 1 and 2 cannot express the
    behaviour, and expect it to break.
 
-Never assert a global count the test did not create. `expect(items).toHaveCount(6)`
-passes today and tells you nothing about whether the listing works.
+Never assert a global count the test did not create. The exception here is
+`catalogue.lists-products`, which expects 6: the catalogue is fixed, nobody can
+add to it, and its size is the claim. It is still source 3, so it breaks the day
+Sauce Labs adds a product.
 
 ## Writing it up for someone else
 

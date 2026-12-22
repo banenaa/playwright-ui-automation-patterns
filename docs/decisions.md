@@ -79,21 +79,26 @@ between them meets two setups.
 
 ## 5. Mutation testing, and one mutation that lied
 
-Every assertion in both packages was removed or inverted and the suite watched
+Every assertion in both packages was inverted and the suite watched
 going red before the test was believed. That caught nothing alarming, which is
 the point of doing it — the value is the assurance, not the finds.
 
 One attempt was worth recording because it produced a _false alarm_. Disabling
 an assertion with an early `if (true) return` left both cart tests passing, and
 for a few minutes it looked as though the cart badge was never verified at all.
-It is: TypeScript strips the unreachable code, so the mutation never reached
-the browser. Changing the assertion to something impossible — expect the badge
-to read `count + 99` — turned both tests red immediately.
+It is. A test whose assertion is skipped passes whatever the assertion was worth,
+so that mutation could only ever have come out green. Changing the assertion to
+something impossible — expect the badge to read `count + 99` — turned both tests
+red immediately.
 
-**The lesson is about the technique, not the code.** A mutation that the
-toolchain optimises away is indistinguishable from a test that does not care,
-and it fails in the safe-looking direction: it reports a gap that is not there.
-Mutations have to change behaviour the runtime actually executes.
+**The lesson is about the technique, not the code.** Removing a check does not
+test the check. To learn whether an assertion runs, make it wrong; to learn
+whether it would notice a defect, put the defect in the application.
+
+_Corrected on 22 December 2026._ This section used to say that TypeScript strips
+the unreachable code, so the mutation never reached the browser. Compiled and
+printed, the early `return` is still there, and it runs. The fault was in the
+mutation, not in the toolchain.
 
 Decision 11 is the same discipline applied to the application, and it did find things.
 

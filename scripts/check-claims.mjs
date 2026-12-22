@@ -132,6 +132,10 @@ const WORDS = {
   eighteen: 18,
   twenty: 20,
   'twenty-one': 21,
+  'twenty-two': 22,
+  'twenty-three': 23,
+  'twenty-four': 24,
+  'twenty-five': 25,
 }
 
 for (const [file, text] of [
@@ -144,7 +148,7 @@ for (const [file, text] of [
     new RegExp(`(?:all |same )(${Object.keys(WORDS).join('|')}) journeys`, 'i'),
   )
   if (!claim) {
-    fail(`${file}: says nothing about how many journeys there are`)
+    fail(`${file}: says nothing about how many journeys there are, in a word WORDS knows`)
     continue
   }
   const stated = WORDS[claim[1].toLowerCase()]
